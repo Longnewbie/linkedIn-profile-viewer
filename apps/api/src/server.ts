@@ -1,7 +1,7 @@
-import 'dotenv/config';
-import { createApp } from './app.js';
-import { env } from './config/env.js';
-import { connectDatabase, disconnectDatabase } from './config/database.js';
+import "dotenv/config";
+import { createApp } from "./app.js";
+import { env } from "./config/env.js";
+import { connectDatabase, disconnectDatabase } from "./config/database.js";
 
 const app = createApp();
 
@@ -20,10 +20,10 @@ async function start(): Promise<void> {
       });
     };
 
-    process.once('SIGINT', () => void shutdown('SIGINT'));
-    process.once('SIGTERM', () => void shutdown('SIGTERM'));
+    process.once("SIGINT", () => void shutdown("SIGINT"));
+    process.once("SIGTERM", () => void shutdown("SIGTERM"));
   } catch {
-    console.error('Failed to start API: database connection unavailable');
+    console.error("Failed to start API: database connection unavailable");
     await disconnectDatabase();
     process.exitCode = 1;
   }

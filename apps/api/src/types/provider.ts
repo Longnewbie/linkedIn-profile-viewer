@@ -1,4 +1,4 @@
-import type { ProfileSource } from './profile.js';
+import type { ProfileSource } from "./profile.js";
 
 export interface ProfileProvider {
   readonly source: ProfileSource;
