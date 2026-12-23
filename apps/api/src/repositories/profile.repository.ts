@@ -20,7 +20,7 @@ export class ProfileRepository {
       { profileIdentifier: profile.profileIdentifier.toLowerCase() },
       { $set: profile },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,
