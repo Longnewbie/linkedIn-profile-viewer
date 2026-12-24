@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { MockProfileProvider } from "./providers/mock-profile.provider.js";
 import type { Profile } from "./types/profile.js";
-import type { ProfileCacheRepository } from "./services/profile.service.js";
+import type { ProfileRepository } from "./services/profile.service.js";
 
-class InMemoryProfileRepository implements ProfileCacheRepository {
+class InMemoryProfileRepository implements ProfileRepository {
   private readonly profiles = new Map<string, Profile>();
 
   expire(profileIdentifier: string): void {
