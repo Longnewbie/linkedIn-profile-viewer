@@ -65,6 +65,77 @@ test('shows a mock profile result', async ({ page }) => {
   await expect(page.getByText('TypeScript')).toBeVisible();
 });
 
+test('refreshes stale data only after explicit user action', async ({ page }) => {
+  await page.route('**/api/v1/profiles', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          id: 'alex-morgan',
+          linkedinUrl: 'https://www.linkedin.com/in/alex-morgan/',
+          name: 'Alex Morgan',
+          headline: null,
+          profileImage: null,
+          location: null,
+          summary: null,
+          currentCompany: null,
+          companyLogo: null,
+          experiences: [],
+          educations: [],
+          skills: [],
+        },
+        meta: {
+          source: 'socialfetch',
+          cached: true,
+          stale: true,
+          fetchedAt: '2026-12-22T15:00:00.000Z',
+        },
+      }),
+    });
+  });
+  await page.route('**/api/v1/profiles/refresh', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          id: 'alex-morgan',
+          linkedinUrl: 'https://www.linkedin.com/in/alex-morgan/',
+          name: 'Updated Alex Morgan',
+          headline: null,
+          profileImage: null,
+          location: null,
+          summary: null,
+          currentCompany: null,
+          companyLogo: null,
+          experiences: [],
+          educations: [],
+          skills: [],
+        },
+        meta: {
+          source: 'socialfetch',
+          cached: false,
+          stale: false,
+          fetchedAt: '2026-12-24T00:00:00.000Z',
+        },
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('LinkedIn profile URL').fill('https://www.linkedin.com/in/alex-morgan/');
+  await page.getByRole('button', { name: 'View profile' }).click();
+
+  await expect(page.getByText('Stale data')).toBeVisible();
+  await expect(page.getByText('Refreshing calls SocialFetch and may use credits')).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh from SocialFetch' }).click();
+  await expect(page.getByRole('heading', { name: 'Updated Alex Morgan' })).toBeVisible();
+  await expect(page.getByText('Stale data')).toHaveCount(0);
+});
+
 test('shows a backend API error', async ({ page }) => {
   await page.route('**/api/v1/profiles', async (route) => {
     await route.fulfill({

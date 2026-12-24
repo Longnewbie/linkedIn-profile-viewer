@@ -1,197 +1,113 @@
-# LinkedIn Profile Viewer
+# Trình xem hồ sơ LinkedIn
 
-A React and Express application for looking up a LinkedIn profile URL through a backend provider and presenting normalized professional profile information.
+Ứng dụng React và Express tra cứu, chuẩn hóa và hiển thị hồ sơ LinkedIn. Có thể dùng SocialFetch hoặc provider giả lập.
 
-> **Project status:** Local development and CI configuration are implemented. The project has not been published to a GitHub repository or deployed; there is no verified CI badge or deployed URL yet.
+## Công nghệ
 
-## Features
+- FE: React, TypeScript, Vite, Tailwind CSS.
+- BE: Node.js, Express, MongoDB, Upstash Redis.
 
-- Accepts LinkedIn `/in/{handle}` profile URLs only.
-- Calls SocialFetch only from the backend, or uses a deterministic mock provider.
-- Normalizes provider data before returning it to the frontend.
-- Displays headline, image, location, about, experience, education, and skills when available.
-- Caches normalized profiles in MongoDB for the configured TTL and indicates the data source.
-- Includes backend unit/integration tests and Playwright browser tests.
-
-## Technology
-
-- Frontend: React, TypeScript, Vite, Tailwind CSS.
-- Backend: Node.js, Express, TypeScript, Zod, Mongoose.
-- Database: MongoDB.
-- Provider: SocialFetch or local mock provider.
-- Testing: Vitest, Supertest, Playwright.
-- CI: GitHub Actions.
-
-## Architecture
+## Kiến trúc
 
 ```text
-Browser
-  -> React form and client-side URL validation
-  -> POST /api/v1/profiles
-  -> Express route/controller
-  -> ProfileService
-       -> MongoDB cache lookup
-       -> MockProfileProvider or SocialFetchProfileProvider
-       -> source-specific mapper
-       -> MongoDB upsert
-  -> normalized application response
+Client (React) -> Server (Express API) -> Upstash Redis
+                                      ├─ Có dữ liệu -> trả kết quả
+                                      └─ Không có   -> MongoDB
+                                                       ├─ Có hồ sơ -> nạp Redis, trả kết quả
+                                                       └─ Chưa có   -> SocialFetch/mock
+                                                                     -> lưu MongoDB + Redis
+
+Refresh thủ công -> Server -> SocialFetch/mock -> cập nhật MongoDB + Redis
 ```
 
-Provider responses are not returned directly to the browser. The backend owns provider selection and API credentials. Cache entries are only reused when both their expiry is in the future and their source matches the currently selected provider.
+Redis là cache; MongoDB lưu hồ sơ lâu dài. Khi Redis miss, máy chủ đọc MongoDB và nạp lại cache. Bản ghi MongoDB quá TTL vẫn được trả về, đánh dấu cũ và không tự gọi SocialFetch. Chỉ thao tác refresh mới buộc lấy dữ liệu mới. Nếu Redis lỗi, MongoDB vẫn là nguồn dự phòng. API key chỉ nằm ở máy chủ.
 
-## Requirements
+## Chạy cục bộ
 
-- Node.js 22 LTS or later (CI uses Node.js 22).
-- npm.
-- MongoDB local instance or MongoDB Atlas URI.
-- SocialFetch API key only when using the live provider.
+Yêu cầu: Node.js 22+, npm và MongoDB cục bộ hoặc MongoDB Atlas.
 
-## Local setup
-
-From the project root:
+1. Cài package và tạo file cấu hình:
 
 ```powershell
 npm ci
 Copy-Item .env.example apps/api/.env
 ```
 
-Edit `apps/api/.env` and set `MONGODB_URI`. The default provider is `mock`, so no SocialFetch key is needed to start and test locally.
+2. Trong `apps/api/.env`, đặt `MONGODB_URI`. Mặc định dùng `PROFILE_PROVIDER=mock`. Để gọi SocialFetch, đặt `PROFILE_PROVIDER=socialfetch` và `SOCIALFETCH_API_KEY`.
 
-To use SocialFetch, set:
+3. (Tùy chọn) Tạo Upstash Redis và điền cả `UPSTASH_REDIS_REST_URL` lẫn `UPSTASH_REDIS_REST_TOKEN`.
 
-```env
-PROFILE_PROVIDER=socialfetch
-SOCIALFETCH_API_KEY=sfk_your_key
-SOCIALFETCH_BASE_URL=https://api.socialfetch.dev
-```
-
-Keep the key private. Do not commit `.env` files.
-
-Start the frontend and backend:
+4. Khởi động ứng dụng:
 
 ```powershell
 npm run dev
 ```
 
-- Frontend: http://localhost:5173
-- Backend health: http://localhost:5000/health
+- Giao diện: http://localhost:5173
+- API health: http://localhost:5000/health
 
-The Vite development server proxies `/api` requests to the local backend. For a deployed frontend, define `VITE_API_URL` in the frontend build environment.
+## Biến môi trường
 
-## Environment variables
+Tạo `apps/api/.env` từ `.env.example`.
 
-| Variable | Purpose | Default |
+| Biến | Mục đích | Mặc định / ghi chú |
 |---|---|---|
-| `NODE_ENV` | Runtime environment | `development` |
-| `PORT` | Backend port | `5000` |
-| `CLIENT_URL` | Allowed frontend origin | `http://localhost:5173` |
-| `MONGODB_URI` | MongoDB connection | Local MongoDB URI |
-| `PROFILE_PROVIDER` | `mock` or `socialfetch` | `mock` |
-| `SOCIALFETCH_API_KEY` | Backend-only SocialFetch credential | Empty |
-| `SOCIALFETCH_BASE_URL` | SocialFetch API origin | `https://api.socialfetch.dev` |
-| `SOCIALFETCH_TIMEOUT_MS` | Provider request timeout | `10000` |
-| `PROFILE_CACHE_TTL_SECONDS` | Cache lifetime | `86400` |
-| `VITE_API_URL` | Frontend API origin for deployment | Empty (relative URL) |
+| `MONGODB_URI` | Kết nối MongoDB (**bắt buộc**) | MongoDB cục bộ |
+| `PROFILE_PROVIDER` | `mock` hoặc `socialfetch` | `mock` |
+| `SOCIALFETCH_API_KEY` | Khóa SocialFetch | Bắt buộc nếu chọn SocialFetch |
+| `SOCIALFETCH_BASE_URL` | Địa chỉ SocialFetch API | `https://api.socialfetch.dev` |
+| `SOCIALFETCH_TIMEOUT_MS` | Thời gian chờ SocialFetch | `10000` ms |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | Bật Redis cache | Tùy chọn; cần cả hai |
+| `PROFILE_CACHE_TTL_SECONDS` | TTL Redis | `86400` giây |
+| `PORT` | Cổng máy chủ | `5000` |
+| `CLIENT_URL` | Origin giao diện được phép | `http://localhost:5173` |
+| `NODE_ENV` | Môi trường chạy | `development` |
+| `VITE_API_URL` | Địa chỉ API cho giao diện | `http://localhost:5000` trong `.env.example`; có thể để trống để dùng URL tương đối |
 
-The API validates its environment on startup and requires `SOCIALFETCH_API_KEY` when `PROFILE_PROVIDER=socialfetch`.
+Tạo Redis database tại [Upstash](https://console.upstash.com/) để lấy REST URL và token. Cần cấu hình cả hai biến để bật cache; nếu không, ứng dụng dùng MongoDB làm nguồn dự phòng. Không commit `.env` hoặc token.
 
 ## API
 
-### `POST /api/v1/profiles`
+- `POST /api/v1/profiles` — tra cứu hồ sơ; dùng Redis, sau đó MongoDB, rồi mới gọi provider khi chưa có bản ghi phù hợp.
+- `POST /api/v1/profiles/refresh` — bỏ qua cache và yêu cầu provider lấy dữ liệu mới. Có thể tiêu tốn credits; thành công sẽ cập nhật MongoDB và Redis.
 
-Request:
-
-```json
-{
-  "url": "https://www.linkedin.com/in/example-profile/"
-}
-```
-
-Success response:
+Body cho cả hai endpoint:
 
 ```json
-{
-  "success": true,
-  "data": {
-    "id": "example-profile",
-    "linkedinUrl": "https://www.linkedin.com/in/example-profile/",
-    "name": "Profile name",
-    "headline": null,
-    "profileImage": null,
-    "location": null,
-    "summary": null,
-    "currentCompany": null,
-    "companyLogo": null,
-    "experiences": [],
-    "educations": [],
-    "skills": []
-  },
-  "meta": {
-    "source": "mock",
-    "cached": false,
-    "fetchedAt": "2026-12-22T00:00:00.000Z"
-  }
-}
+{ "url": "https://www.linkedin.com/in/example-profile/" }
 ```
 
-The success response above documents the shape only; its values are illustrative. In production, the API returns mapped provider data. Error responses include `success: false` and an application error `code` and `message`.
+Response gồm `data` hồ sơ và `meta` (`source`, `cached`, `stale`, `fetchedAt`). Thông tin chi tiết nằm trong mã nguồn API.
 
-Common status codes:
+## Quyết định và đánh đổi
 
-- `400`: invalid LinkedIn URL or request.
-- `404`: provider reports that the profile was not found.
-- `429`: local or upstream rate limit.
-- `502`: invalid provider response or provider authentication failure.
-- `503`: provider/database unavailable.
-- `504`: provider request timeout.
+- **Redis cache, MongoDB lưu lâu dài:** đọc nhanh và vẫn có dữ liệu khi Redis lỗi; đổi lại cần vận hành hai dịch vụ.
+- **Không tự refresh hồ sơ stale:** tránh tiêu credits SocialFetch ngoài ý muốn; đổi lại dữ liệu có thể cũ đến khi người dùng chủ động cập nhật.
+- **Refresh theo yêu cầu:** người dùng quyết định lúc lấy mới; mỗi lần gọi SocialFetch có thể tốn credits hoặc thất bại nếu hạn mức không đủ.
+- **Tách dữ liệu theo nguồn:** không nhầm dữ liệu mock với SocialFetch; khi đổi provider, có thể cần gọi provider mới.
+- **Chuẩn hóa ở máy chủ:** response nhất quán và API key không lộ ra trình duyệt; cần cập nhật mapper nếu định dạng provider thay đổi.
 
-## SocialFetch integration
+## SocialFetch và dữ liệu cũ
 
-The live integration uses the official documented operation:
+Tích hợp dùng `GET https://api.socialfetch.dev/v2/linkedin/profiles`, xác thực bằng header `x-api-key` và tham số `handle`. Tài liệu hiện ghi 5 credits cho mỗi lần tra cứu thành công. Tài khoản đã kiểm thử báo 25 credits miễn phí (đủ 5 lượt); đây là hạn mức miễn phí của tài khoản đó, không khẳng định giới hạn request chung của API.
 
-- API: [Get LinkedIn profile](https://www.socialfetch.dev/docs/api/v2/linkedin/profiles/get)
-- Method/path: `GET /v2/linkedin/profiles`
-- API origin: `https://api.socialfetch.dev`
-- Authentication: `x-api-key` header.
-- Request parameter: `handle`.
-- Lookup outcome: `data.lookupStatus`.
+Khi dữ liệu quá TTL, ứng dụng tiếp tục trả bản lưu trong MongoDB dưới dạng stale thay vì tự gọi SocialFetch. Refresh thủ công có thể lấy dữ liệu mới nhưng có thể tiêu tốn credits.
 
-The endpoint documentation currently lists a cost of 5 credits per profile lookup. Verify current pricing, quotas, privacy/retention terms, and applicable LinkedIn terms before enabling live lookups or storing results. SocialFetch's [Terms](https://www.socialfetch.dev/terms) state that customers remain responsible for third-party platform terms and applicable law; its [Privacy Policy](https://www.socialfetch.dev/privacy) describes handling of customer API workloads.
+Tham khảo [tài liệu API SocialFetch](https://www.socialfetch.dev/docs/api/v2/linkedin/profiles/get), [điều khoản](https://www.socialfetch.dev/terms) và [chính sách quyền riêng tư](https://www.socialfetch.dev/privacy).
 
-The application currently stores normalized results in MongoDB for `PROFILE_CACHE_TTL_SECONDS` (24 hours by default). This is an application cache, not a provider archive. Confirm that this retention and your intended use comply with the applicable agreements and law before production use.
-
-## Database
-
-The `Profile` collection stores normalized profile fields, source, fetch time, and expiry time. It does not store raw SocialFetch response bodies or provider credentials. It has a unique index on `profileIdentifier` and a regular index on `expiresAt`; automatic TTL deletion is not enabled.
-
-See [DATABASE.md](./DATABASE.md) for details.
-
-## Testing and quality checks
+## Kiểm thử và triển khai
 
 ```powershell
 npm run typecheck
 npm run lint
 npm run test
-npm run test:coverage
 npm run test:e2e
 npm run build
 ```
 
-Tests use mocked provider calls and in-memory repositories; no SocialFetch API key or production database is required. Playwright tests intercept the API request and do not call the live provider.
+Kiểm thử không gọi SocialFetch thật. Cấu hình CI nằm trong `.github/workflows/ci.yml`; hướng dẫn triển khai Render/Vercel ở [DEPLOYMENT.md](./DEPLOYMENT.md). Chưa có môi trường production được xác minh.
 
-See [TESTING.md](./TESTING.md).
+## Việc nên làm tiếp theo
 
-## CI/CD and deployment
-
-GitHub Actions configuration is in `.github/workflows/ci.yml`. It runs typecheck, lint, backend tests, build, and Playwright E2E on pull requests and pushes to `main`.
-
-Render and Vercel configuration examples are included in [DEPLOYMENT.md](./DEPLOYMENT.md), [render.yaml](./render.yaml), and [vercel.json](./vercel.json). No deployment has been performed, no GitHub remote is configured, and no CI badge or production URL is available yet. Configure hosting credentials and secrets in the provider dashboards, never in the repository.
-
-## Limitations
-
-- Profile fields depend on provider availability and may be absent.
-- SocialFetch live calls may consume credits and require a valid API key.
-- Cache retention and data use must be reviewed against current provider, platform, and legal requirements.
-- The in-memory rate limiter is process-local and is not a distributed production rate limiter.
-- The free hosting options documented in [DEPLOYMENT.md](./DEPLOYMENT.md) may sleep or have other plan limits.
-- No production deployment or live SocialFetch lookup has been verified.
+1. Xuất hồ sơ dưới dạng JSON hoặc PDF một trang
+2. So sánh hai hồ sơ cạnh nhau

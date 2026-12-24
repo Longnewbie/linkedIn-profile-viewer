@@ -2,12 +2,9 @@ import { ProfileModel, type ProfileDocument } from "../models/profile.model.js";
 import type { Profile } from "../types/profile.js";
 
 export class ProfileRepository {
-  async findValidByIdentifier(
-    profileIdentifier: string,
-  ): Promise<Profile | null> {
+  async findByIdentifier(profileIdentifier: string): Promise<Profile | null> {
     const profile = await ProfileModel.findOne({
       profileIdentifier: profileIdentifier.toLowerCase(),
-      expiresAt: { $gt: new Date() },
     }).lean<ProfileDocument>();
 
     return profile ? this.toProfile(profile) : null;

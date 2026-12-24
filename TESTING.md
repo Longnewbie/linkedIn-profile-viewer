@@ -1,6 +1,6 @@
-# Backend Test Strategy
+# Chiến lược kiểm thử máy chủ
 
-## Commands
+## Các lệnh
 
 ```bash
 npm run test
@@ -10,28 +10,31 @@ npm run build
 npm run test:e2e
 ```
 
-## Unit coverage
+## Kiểm thử đơn vị
 
-- LinkedIn URL validation and normalization.
-- Profile identifier extraction.
-- Mock and SocialFetch response mapping.
-- Provider cache hit/miss behavior.
-- Database failure mapping.
-- Provider authentication, timeout, and endpoint construction.
+- Xác thực và chuẩn hóa URL LinkedIn.
+- Trích xuất mã định danh hồ sơ.
+- Ánh xạ phản hồi giả lập và SocialFetch.
+- Hành vi có/không có dữ liệu trong bộ nhớ đệm.
+- Ánh xạ lỗi cơ sở dữ liệu.
+- Xác thực dịch vụ cung cấp, thời gian chờ và tạo đường dẫn API.
+- Làm mới hồ sơ cũ theo yêu cầu, cập nhật MongoDB và Redis.
 
-## Integration coverage
+## Kiểm thử tích hợp
 
-- Valid LinkedIn profile lookup.
-- Invalid URL and SSRF-like host rejection.
-- Mock provider response.
-- Cache metadata on repeated lookup.
-- Provider not-found and malformed provider response behavior.
+- Tra cứu URL hồ sơ LinkedIn hợp lệ.
+- Từ chối URL sai và máy chủ giả mạo có nội dung giống LinkedIn.
+- Phản hồi từ dịch vụ giả lập.
+- Thông tin bộ nhớ đệm ở các lần tra cứu lặp lại.
+- Hồ sơ MongoDB quá thời hạn lưu trong cache được đánh dấu là dữ liệu cũ.
+- Đường dẫn cập nhật chủ động gọi dịch vụ và trả dữ liệu mới.
+- Xử lý trường hợp không tìm thấy hồ sơ và phản hồi dịch vụ sai định dạng.
 
-## Isolation
+## Tách biệt môi trường
 
-Tests use in-memory repositories and mocked fetch implementations. They do not require:
+Kiểm thử dùng kho dữ liệu trong bộ nhớ và mô phỏng fetch. Không cần:
 
-- A SocialFetch API key.
-- A live SocialFetch request.
-- A MongoDB production database.
+- SocialFetch API key.
+- Gọi SocialFetch thật.
+- MongoDB của môi trường thật.
 - MongoDB Memory Server.

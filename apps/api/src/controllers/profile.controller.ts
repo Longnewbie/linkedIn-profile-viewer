@@ -9,10 +9,25 @@ const profileRequestSchema = z.object({
 export function createProfileController(
   profileService: ProfileService,
 ): RequestHandler {
+  return createProfileHandler(profileService, false);
+}
+
+export function createProfileRefreshController(
+  profileService: ProfileService,
+): RequestHandler {
+  return createProfileHandler(profileService, true);
+}
+
+function createProfileHandler(
+  profileService: ProfileService,
+  forceRefresh: boolean,
+): RequestHandler {
   return async (request, response, next) => {
     try {
       const { url } = profileRequestSchema.parse(request.body);
-      const result = await profileService.getProfile(url);
+      const result = forceRefresh
+        ? await profileService.refreshProfile(url)
+        : await profileService.getProfile(url);
       const profile = result.profile;
 
       response.status(200).json({
@@ -34,6 +49,7 @@ export function createProfileController(
         meta: {
           source: profile.source,
           cached: result.cached,
+          stale: result.stale,
           fetchedAt: profile.fetchedAt.toISOString(),
         },
       });

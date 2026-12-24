@@ -39,6 +39,7 @@ export interface ProfileResponse {
   meta: {
     source: 'mock' | 'socialfetch';
     cached: boolean;
+    stale: boolean;
     fetchedAt: string;
   };
 }

@@ -1,7 +1,10 @@
 import cors from "cors";
 import express from "express";
 import { env } from "./config/env.js";
-import { createProfileController } from "./controllers/profile.controller.js";
+import {
+  createProfileController,
+  createProfileRefreshController,
+} from "./controllers/profile.controller.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -12,10 +15,12 @@ import { SocialFetchProfileProvider } from "./providers/socialfetch-profile.prov
 import { createProfileRouter } from "./routes/profile.routes.js";
 import { ProfileService } from "./services/profile.service.js";
 import { ProfileRepository } from "./repositories/profile.repository.js";
+import { createProfileCache } from "./config/profile-cache.js";
 
 export interface AppDependencies {
   provider?: ConstructorParameters<typeof ProfileService>[0];
   repository?: ConstructorParameters<typeof ProfileService>[1];
+  cache?: ConstructorParameters<typeof ProfileService>[2];
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
@@ -48,10 +53,24 @@ export function createApp(dependencies: AppDependencies = {}) {
       : new MockProfileProvider());
 
   const repository = dependencies.repository ?? new ProfileRepository();
-  const profileService = new ProfileService(provider, repository);
+  const cache =
+    dependencies.cache ??
+    createProfileCache(
+      env.UPSTASH_REDIS_REST_URL,
+      env.UPSTASH_REDIS_REST_TOKEN,
+      env.PROFILE_CACHE_TTL_SECONDS,
+    );
+
+  const profileService = new ProfileService(provider, repository, cache);
+
   const profileController = createProfileController(profileService);
 
-  app.use("/api/v1", createProfileRouter(profileController));
+  const profileRefreshController = createProfileRefreshController(profileService);
+
+  app.use(
+    "/api/v1",
+    createProfileRouter(profileController, profileRefreshController),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

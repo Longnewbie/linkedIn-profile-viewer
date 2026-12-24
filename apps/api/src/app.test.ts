@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { MockProfileProvider } from "./providers/mock-profile.provider.js";
 import type { Profile } from "./types/profile.js";
@@ -8,11 +8,18 @@ import type { ProfileCacheRepository } from "./services/profile.service.js";
 class InMemoryProfileRepository implements ProfileCacheRepository {
   private readonly profiles = new Map<string, Profile>();
 
-  async findValidByIdentifier(
-    profileIdentifier: string,
-  ): Promise<Profile | null> {
-    const profile = this.profiles.get(profileIdentifier.toLowerCase()) ?? null;
-    return profile && profile.expiresAt > new Date() ? profile : null;
+  expire(profileIdentifier: string): void {
+    const profile = this.profiles.get(profileIdentifier.toLowerCase());
+    if (profile) {
+      this.profiles.set(profileIdentifier.toLowerCase(), {
+        ...profile,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+    }
+  }
+
+  async findByIdentifier(profileIdentifier: string): Promise<Profile | null> {
+    return this.profiles.get(profileIdentifier.toLowerCase()) ?? null;
   }
 
   async upsert(
@@ -89,5 +96,49 @@ describe("POST /api/v1/profiles", () => {
       .expect(200);
 
     expect(cachedResponse.body.meta.cached).toBe(true);
+  });
+
+  it("marks an expired persistent profile as stale", async () => {
+    const repository = new InMemoryProfileRepository();
+    const app = createApp({
+      provider: new MockProfileProvider(),
+      repository,
+    });
+
+    await request(app)
+      .post("/api/v1/profiles")
+      .send({ url: "https://www.linkedin.com/in/alex-morgan/" })
+      .expect(200);
+    repository.expire("alex-morgan");
+
+    const response = await request(app)
+      .post("/api/v1/profiles")
+      .send({ url: "https://www.linkedin.com/in/alex-morgan/" })
+      .expect(200);
+
+    expect(response.body.meta).toMatchObject({
+      cached: true,
+      stale: true,
+    });
+  });
+
+  it("exposes the explicit provider refresh endpoint", async () => {
+    const provider = new MockProfileProvider();
+    const getProfile = vi.spyOn(provider, "getProfile");
+    const app = createApp({
+      provider,
+      repository: new InMemoryProfileRepository(),
+    });
+
+    const response = await request(app)
+      .post("/api/v1/profiles/refresh")
+      .send({ url: "https://www.linkedin.com/in/alex-morgan/" })
+      .expect(200);
+
+    expect(getProfile).toHaveBeenCalledOnce();
+    expect(response.body.meta).toMatchObject({
+      cached: false,
+      stale: false,
+    });
   });
 });
