@@ -2,10 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProfileProvider } from "../types/provider.js";
 import type { Profile } from "../types/profile.js";
 import type { ProfileCache } from "../config/profile-cache.js";
-import {
-  ProfileService,
-  type ProfileCacheRepository,
-} from "./profile.service.js";
+import { ProfileService, type ProfileRepository } from "./profile.service.js";
 
 function createCachedProfile(): Profile {
   const now = new Date();
@@ -37,7 +34,7 @@ describe("ProfileService", () => {
       source: "mock",
       getProfile: vi.fn(),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(cachedProfile),
       upsert: vi.fn(),
     };
@@ -58,7 +55,7 @@ describe("ProfileService", () => {
       source: "mock",
       getProfile: vi.fn(),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn(),
       upsert: vi.fn(),
     };
@@ -85,7 +82,7 @@ describe("ProfileService", () => {
       source: "mock",
       getProfile: vi.fn(),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(cachedProfile),
       upsert: vi.fn(),
     };
@@ -114,7 +111,7 @@ describe("ProfileService", () => {
       source: "mock",
       getProfile: vi.fn(),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(cachedProfile),
       upsert: vi.fn(),
     };
@@ -140,7 +137,7 @@ describe("ProfileService", () => {
       source: "mock",
       getProfile: vi.fn(),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(cachedProfile),
       upsert: vi.fn(),
     };
@@ -177,7 +174,7 @@ describe("ProfileService", () => {
       }),
     };
 
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockImplementation(async (profile) => ({
         ...profile,
@@ -211,7 +208,7 @@ describe("ProfileService", () => {
         },
       }),
     };
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn(),
       upsert: vi.fn().mockImplementation(async (profile) => ({
         ...profile,
@@ -255,7 +252,7 @@ describe("ProfileService", () => {
       }),
     };
 
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(createCachedProfile()),
       upsert: vi.fn().mockImplementation(async (profile) => ({
         ...profile,
@@ -283,7 +280,7 @@ describe("ProfileService", () => {
       getProfile: vi.fn(),
     };
 
-    const repository: ProfileCacheRepository = {
+    const repository: ProfileRepository = {
       findByIdentifier: vi
         .fn()
         .mockRejectedValue(new Error("MongoDB unavailable")),
