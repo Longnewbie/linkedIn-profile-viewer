@@ -21,7 +21,7 @@ const envSchema = z.object({
   SOCIALFETCH_API_KEY: z.string().default(""),
   SOCIALFETCH_BASE_URL: z.string().url().default("https://api.socialfetch.dev"),
   SOCIALFETCH_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
-  PROFILE_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
+  PROFILE_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(604800),
 });
 
 export const env = envSchema

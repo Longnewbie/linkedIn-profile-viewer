@@ -53,7 +53,7 @@ Tạo `apps/api/.env` từ `.env.example`.
 | `SOCIALFETCH_BASE_URL` | Địa chỉ SocialFetch API | `https://api.socialfetch.dev` |
 | `SOCIALFETCH_TIMEOUT_MS` | Thời gian chờ SocialFetch | `10000` ms |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | Bật Redis cache | Tùy chọn; cần cả hai |
-| `PROFILE_CACHE_TTL_SECONDS` | TTL Redis | `86400` giây |
+| `PROFILE_CACHE_TTL_SECONDS` | TTL Redis | `604800` giây |
 | `PORT` | Cổng máy chủ | `5000` |
 | `CLIENT_URL` | Origin giao diện được phép | `http://localhost:5173` |
 | `NODE_ENV` | Môi trường chạy | `development` |

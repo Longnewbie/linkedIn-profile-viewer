@@ -36,7 +36,7 @@ Các biến môi trường cần thiết:
 - `SOCIALFETCH_API_KEY=<secret>`
 - `SOCIALFETCH_BASE_URL=https://api.socialfetch.dev`
 - `SOCIALFETCH_TIMEOUT_MS=10000`
-- `PROFILE_CACHE_TTL_SECONDS=86400`
+- `PROFILE_CACHE_TTL_SECONDS=604800`
 
 Đặt `UPSTASH_REDIS_REST_URL` và `UPSTASH_REDIS_REST_TOKEN` trong cấu hình **dịch vụ API trên Render** (không phải Vercel). Đặt `VITE_API_URL` trong cấu hình build frontend trên Vercel, trỏ đến URL API Render. `render.yaml` khai báo hai biến Upstash để nhập giá trị trong dashboard.
 
