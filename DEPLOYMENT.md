@@ -38,6 +38,8 @@ Các biến môi trường cần thiết:
 - `SOCIALFETCH_TIMEOUT_MS=10000`
 - `PROFILE_CACHE_TTL_SECONDS=86400`
 
+Đặt `UPSTASH_REDIS_REST_URL` và `UPSTASH_REDIS_REST_TOKEN` trong cấu hình **dịch vụ API trên Render** (không phải Vercel). Đặt `VITE_API_URL` trong cấu hình build frontend trên Vercel, trỏ đến URL API Render. `render.yaml` khai báo hai biến Upstash để nhập giá trị trong dashboard.
+
 ## Khuyến nghị bảo vệ nhánh
 
 Sau khi kết nối kho mã nguồn GitHub, cấu hình bảo vệ nhánh để yêu cầu các bước kiểm tra `Typecheck, lint, tests and build` và `Playwright E2E` thành công trước khi gộp vào `main`. Chỉ bật tự động triển khai khi các bước kiểm tra này đạt. Chỉ riêng kho mã nguồn không thể tự cấu hình bảo vệ nhánh hoặc triển khai.

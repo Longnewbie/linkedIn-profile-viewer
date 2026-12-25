@@ -20,8 +20,6 @@ Client (React) -> Server (Express API) -> Upstash Redis
 Refresh thủ công -> Server -> SocialFetch/mock -> cập nhật MongoDB + Redis
 ```
 
-Redis là cache; MongoDB lưu hồ sơ lâu dài. Khi Redis miss, máy chủ đọc MongoDB và nạp lại cache. Bản ghi MongoDB quá TTL vẫn được trả về, đánh dấu cũ và không tự gọi SocialFetch. Chỉ thao tác refresh mới buộc lấy dữ liệu mới. Nếu Redis lỗi, MongoDB vẫn là nguồn dự phòng. API key chỉ nằm ở máy chủ.
-
 ## Chạy cục bộ
 
 Yêu cầu: Node.js 22+, npm và MongoDB cục bộ hoặc MongoDB Atlas.
