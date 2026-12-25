@@ -2,11 +2,8 @@ import type { ApiErrorResponse, ProfileResponse } from './types';
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
-async function postProfile(
-  endpoint: string,
-  url: string,
-): Promise<ProfileResponse> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/profiles${endpoint}`, {
+async function postProfile(url: string): Promise<ProfileResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/profiles`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url }),
@@ -24,9 +21,5 @@ async function postProfile(
 }
 
 export function lookupProfile(url: string): Promise<ProfileResponse> {
-  return postProfile('', url);
-}
-
-export function refreshProfile(url: string): Promise<ProfileResponse> {
-  return postProfile('/refresh', url);
+  return postProfile(url);
 }

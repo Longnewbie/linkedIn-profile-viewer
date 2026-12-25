@@ -10,14 +10,11 @@
 ## Kiến trúc
 
 ```text
-Client (React) -> Server (Express API) -> Upstash Redis
-                                      ├─ Có dữ liệu -> trả kết quả
-                                      └─ Không có   -> MongoDB
-                                                       ├─ Có hồ sơ -> nạp Redis, trả kết quả
-                                                       └─ Chưa có   -> SocialFetch/mock
-                                                                     -> lưu MongoDB + Redis
-
-Refresh thủ công -> Server -> SocialFetch/mock -> cập nhật MongoDB + Redis
+Client -> Server -> Upstash Redis
+                    ├─ Có dữ liệu -> trả kết quả
+                    └─ Không có -> MongoDB
+                                           ├─ Có hồ sơ -> nạp Redis, trả kết quả
+                                           └─ Chưa có -> SocialFetch/mock -> lưu MongoDB + Redis
 ```
 
 ## Chạy cục bộ
@@ -66,22 +63,20 @@ Tạo Redis database tại [Upstash](https://console.upstash.com/) để lấy R
 
 ## API
 
-- `POST /api/v1/profiles` — tra cứu hồ sơ; dùng Redis, sau đó MongoDB, rồi mới gọi provider khi chưa có bản ghi phù hợp.
-- `POST /api/v1/profiles/refresh` — bỏ qua cache và yêu cầu provider lấy dữ liệu mới. Có thể tiêu tốn credits; thành công sẽ cập nhật MongoDB và Redis.
+- `POST /api/v1/profiles` — tra cứu hồ sơ; dùng Redis, sau đó MongoDB. Chỉ gọi provider khi chưa có dữ liệu hoặc bản ghi đã hết TTL; dữ liệu mới được lưu vào MongoDB và Redis.
 
-Body cho cả hai endpoint:
+Body:
 
 ```json
 { "url": "https://www.linkedin.com/in/example-profile/" }
 ```
 
-Response gồm `data` hồ sơ và `meta` (`source`, `cached`, `stale`, `fetchedAt`). Thông tin chi tiết nằm trong mã nguồn API.
+Response gồm `data` hồ sơ và `meta` (`source`, `cached`, `fetchedAt`). Thông tin chi tiết nằm trong mã nguồn API.
 
 ## Quyết định và đánh đổi
 
 - **Redis cache, MongoDB lưu lâu dài:** đọc nhanh và vẫn có dữ liệu khi Redis lỗi; đổi lại cần vận hành hai dịch vụ.
-- **Không tự refresh hồ sơ stale:** tránh tiêu credits SocialFetch ngoài ý muốn; đổi lại dữ liệu có thể cũ đến khi người dùng chủ động cập nhật.
-- **Refresh theo yêu cầu:** người dùng quyết định lúc lấy mới; mỗi lần gọi SocialFetch có thể tốn credits hoặc thất bại nếu hạn mức không đủ.
+- **Tự làm mới khi hết TTL:** hồ sơ còn hạn được phục vụ từ cache; khi hết TTL, API lấy dữ liệu mới từ provider rồi cập nhật MongoDB và Redis. Mỗi lần gọi SocialFetch có thể tốn credits hoặc thất bại nếu hạn mức không đủ.
 - **Tách dữ liệu theo nguồn:** không nhầm dữ liệu mock với SocialFetch; khi đổi provider, có thể cần gọi provider mới.
 - **Chuẩn hóa ở máy chủ:** response nhất quán và API key không lộ ra trình duyệt; cần cập nhật mapper nếu định dạng provider thay đổi.
 
@@ -89,7 +84,7 @@ Response gồm `data` hồ sơ và `meta` (`source`, `cached`, `stale`, `fetched
 
 Tích hợp dùng `GET https://api.socialfetch.dev/v2/linkedin/profiles`, xác thực bằng header `x-api-key` và tham số `handle`. Tài liệu hiện ghi 5 credits cho mỗi lần tra cứu thành công. Tài khoản đã kiểm thử báo 25 credits miễn phí (đủ 5 lượt); đây là hạn mức miễn phí của tài khoản đó, không khẳng định giới hạn request chung của API.
 
-Khi dữ liệu quá TTL, ứng dụng tiếp tục trả bản lưu trong MongoDB dưới dạng stale thay vì tự gọi SocialFetch. Refresh thủ công có thể lấy dữ liệu mới nhưng có thể tiêu tốn credits.
+Khi dữ liệu quá TTL, lần tra cứu tiếp theo sẽ gọi SocialFetch để lấy dữ liệu mới và cập nhật cả MongoDB lẫn Redis; lần gọi đó có thể tiêu tốn credits.
 
 Tham khảo [tài liệu API SocialFetch](https://www.socialfetch.dev/docs/api/v2/linkedin/profiles/get), [điều khoản](https://www.socialfetch.dev/terms) và [chính sách quyền riêng tư](https://www.socialfetch.dev/privacy).
 

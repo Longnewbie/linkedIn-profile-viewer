@@ -48,8 +48,8 @@ export interface ProfileCache {
   get(
     source: Profile["source"],
     identifier: string,
-  ): Promise<{ profile: Profile; stale: boolean } | null>;
-  set(profile: Profile, stale: boolean): Promise<void>;
+  ): Promise<Profile | null>;
+  set(profile: Profile): Promise<void>;
 }
 
 interface RedisClient {
@@ -59,15 +59,12 @@ interface RedisClient {
 }
 
 export class UpstashProfileCache implements ProfileCache {
-  constructor(
-    private readonly redis: RedisClient,
-    private readonly staleTtlSeconds: number,
-  ) {}
+  constructor(private readonly redis: RedisClient) {}
 
   async get(
     source: Profile["source"],
     identifier: string,
-  ): Promise<{ profile: Profile; stale: boolean } | null> {
+  ): Promise<Profile | null> {
     const key = this.getKey(source, identifier);
     const value = await this.redis.get<unknown>(key);
 
@@ -83,25 +80,25 @@ export class UpstashProfileCache implements ProfileCache {
       return null;
     }
 
-    if (!parsed.data.stale && parsed.data.profile.expiresAt <= new Date()) {
+    if (parsed.data.stale || parsed.data.profile.expiresAt <= new Date()) {
       await this.redis.del(key);
       return null;
     }
 
-    return parsed.data;
+    return parsed.data.profile;
   }
 
-  async set(profile: Profile, stale: boolean): Promise<void> {
-    const ttlSeconds = stale
-      ? this.staleTtlSeconds
-      : Math.ceil((profile.expiresAt.getTime() - Date.now()) / 1000);
+  async set(profile: Profile): Promise<void> {
+    const ttlSeconds = Math.ceil(
+      (profile.expiresAt.getTime() - Date.now()) / 1000,
+    );
     if (ttlSeconds <= 0) {
       return;
     }
 
     await this.redis.set(
       this.getKey(profile.source, profile.profileIdentifier),
-      { profile, stale },
+      { profile, stale: false },
       { ex: ttlSeconds },
     );
   }
@@ -114,11 +111,10 @@ export class UpstashProfileCache implements ProfileCache {
 export function createProfileCache(
   url?: string,
   token?: string,
-  staleTtlSeconds = 86_400,
 ): ProfileCache | undefined {
   if (!url || !token) {
     return undefined;
   }
 
-  return new UpstashProfileCache(new Redis({ url, token }), staleTtlSeconds);
+  return new UpstashProfileCache(new Redis({ url, token }));
 }

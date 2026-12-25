@@ -16,7 +16,6 @@ export interface ProfileRepository {
 export interface ProfileLookupResult {
   profile: Profile;
   cached: boolean;
-  stale: boolean;
 }
 
 export class ProfileService {
@@ -37,11 +36,7 @@ export class ProfileService {
           profileIdentifier,
         );
         if (redisEntry) {
-          return {
-            profile: redisEntry.profile,
-            cached: true,
-            stale: redisEntry.stale,
-          };
+          return { profile: redisEntry, cached: true };
         }
       } catch {
         console.warn(
@@ -63,15 +58,12 @@ export class ProfileService {
 
     if (cachedProfile?.source === this.provider.source) {
       const stale = cachedProfile.expiresAt <= new Date();
-      await this.writeRedisCache(cachedProfile, stale);
-      return { profile: cachedProfile, cached: true, stale };
+      if (!stale) {
+        await this.writeRedisCache(cachedProfile);
+        return { profile: cachedProfile, cached: true };
+      }
     }
 
-    return this.fetchAndSaveProfile(normalizedUrl);
-  }
-
-  async refreshProfile(profileUrl: string): Promise<ProfileLookupResult> {
-    const normalizedUrl = normalizeLinkedInProfileUrl(profileUrl);
     return this.fetchAndSaveProfile(normalizedUrl);
   }
 
@@ -98,20 +90,17 @@ export class ProfileService {
       );
     }
 
-    await this.writeRedisCache(savedProfile, false);
-    return { profile: savedProfile, cached: false, stale: false };
+    await this.writeRedisCache(savedProfile);
+    return { profile: savedProfile, cached: false };
   }
 
-  private async writeRedisCache(
-    profile: Profile,
-    stale: boolean,
-  ): Promise<void> {
+  private async writeRedisCache(profile: Profile): Promise<void> {
     if (!this.cache) {
       return;
     }
 
     try {
-      await this.cache.set(profile, stale);
+      await this.cache.set(profile);
     } catch {
       console.warn(
         "Redis profile cache write failed; MongoDB remains authoritative",
