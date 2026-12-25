@@ -1,10 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { env } from "./config/env.js";
-import {
-  createProfileController,
-  createProfileRefreshController,
-} from "./controllers/profile.controller.js";
+import { createProfileController } from "./controllers/profile.controller.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -58,18 +55,14 @@ export function createApp(dependencies: AppDependencies = {}) {
     createProfileCache(
       env.UPSTASH_REDIS_REST_URL,
       env.UPSTASH_REDIS_REST_TOKEN,
-      env.PROFILE_CACHE_TTL_SECONDS,
     );
 
   const profileService = new ProfileService(provider, repository, cache);
-
   const profileController = createProfileController(profileService);
-
-  const profileRefreshController = createProfileRefreshController(profileService);
 
   app.use(
     "/api/v1",
-    createProfileRouter(profileController, profileRefreshController),
+    createProfileRouter(profileController),
   );
 
   app.use(notFoundHandler);

@@ -32,10 +32,10 @@ describe("UpstashProfileCache", () => {
       set: vi.fn().mockResolvedValue("OK"),
       del: vi.fn(),
     };
-    const cache = new UpstashProfileCache(redis, 3600);
+    const cache = new UpstashProfileCache(redis);
     const profile = createProfile(new Date(Date.now() + 30_000));
 
-    await cache.set(profile, false);
+    await cache.set(profile);
 
     expect(redis.set).toHaveBeenCalledOnce();
     const [key, value, options] = redis.set.mock.calls[0];
@@ -52,13 +52,12 @@ describe("UpstashProfileCache", () => {
       set: vi.fn(),
       del: vi.fn(),
     };
-    const cache = new UpstashProfileCache(redis, 3600);
+    const cache = new UpstashProfileCache(redis);
 
     const result = await cache.get("socialfetch", "alex-morgan");
 
-    expect(result?.profile.profileIdentifier).toBe("alex-morgan");
-    expect(result?.profile.expiresAt).toBeInstanceOf(Date);
-    expect(result?.stale).toBe(false);
+    expect(result?.profileIdentifier).toBe("alex-morgan");
+    expect(result?.expiresAt).toBeInstanceOf(Date);
     expect(redis.get).toHaveBeenCalledWith(
       "linkedin-profile:socialfetch:alex-morgan",
     );
@@ -76,31 +75,27 @@ describe("UpstashProfileCache", () => {
       set: vi.fn(),
       del: vi.fn().mockResolvedValue(1),
     };
-    const cache = new UpstashProfileCache(redis, 3600);
+    const cache = new UpstashProfileCache(redis);
 
     expect(await cache.get("socialfetch", "alex-morgan")).toBeNull();
     expect(await cache.get("socialfetch", "alex-morgan")).toBeNull();
     expect(redis.del).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps stale data in Redis for a new TTL without changing its expiry", async () => {
-    const profile = createProfile(new Date(Date.now() - 60_000));
+  it("deletes stale data from Redis", async () => {
+    const profile = createProfile();
     const redis = {
       get: vi.fn().mockResolvedValue({ profile, stale: true }),
       set: vi.fn().mockResolvedValue("OK"),
       del: vi.fn(),
     };
-    const cache = new UpstashProfileCache(redis, 3600);
+    const cache = new UpstashProfileCache(redis);
 
     const result = await cache.get("socialfetch", "alex-morgan");
-    await cache.set(profile, true);
 
-    expect(result?.stale).toBe(true);
-    expect(result?.profile.expiresAt).toEqual(profile.expiresAt);
-    expect(redis.set).toHaveBeenCalledWith(
+    expect(result).toBeNull();
+    expect(redis.del).toHaveBeenCalledWith(
       "linkedin-profile:socialfetch:alex-morgan",
-      { profile, stale: true },
-      { ex: 3600 },
     );
   });
 });

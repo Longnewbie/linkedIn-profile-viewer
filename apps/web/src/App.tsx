@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { lookupProfile, refreshProfile } from './api';
+import { lookupProfile } from './api';
 import type { ProfileResponse } from './types';
 
 function isLinkedInProfileUrl(value: string): boolean {
@@ -23,7 +23,6 @@ function App() {
   const [url, setUrl] = useState('');
   const [result, setResult] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -43,22 +42,6 @@ function App() {
       setError(caughtError instanceof Error ? caughtError.message : 'Unable to load this profile');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const refreshCurrentProfile = async () => {
-    if (!result) {
-      return;
-    }
-
-    setError(null);
-    setRefreshing(true);
-    try {
-      setResult(await refreshProfile(result.data.linkedinUrl));
-    } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : 'Unable to refresh this profile');
-    } finally {
-      setRefreshing(false);
     }
   };
 
@@ -89,7 +72,7 @@ function App() {
             />
             <button
               type="submit"
-              disabled={loading || refreshing}
+              disabled={loading}
               className="rounded-xl bg-sky-500 px-5 py-3 font-bold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? 'Looking up...' : 'View profile'}
@@ -135,9 +118,6 @@ function App() {
                     {result.meta.cached && (
                       <span className="rounded-full bg-slate-700 px-2.5 py-1 text-xs font-bold text-slate-200">Cached</span>
                     )}
-                    {result.meta.stale && (
-                      <span className="rounded-full bg-orange-300 px-2.5 py-1 text-xs font-bold text-orange-950">Stale data</span>
-                    )}
                   </div>
                   <p className="mt-1 text-slate-300">{displayValue(result.data.headline)}</p>
                   <p className="mt-1 text-sm text-slate-400">{displayValue(result.data.location)}</p>
@@ -155,31 +135,6 @@ function App() {
                 </div>
               </div>
             </section>
-
-            {result.meta.stale && (
-              <section className="flex flex-col gap-3 rounded-xl border border-orange-800 bg-orange-950/40 p-4 text-sm text-orange-200 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p role="status">Showing the saved profile because its freshness period has passed. Last fetched {new Date(result.meta.fetchedAt).toLocaleString()}.</p>
-                  <p className="mt-1 text-xs text-orange-300">
-                    {result.meta.source === 'socialfetch'
-                      ? 'Refreshing calls SocialFetch and may use credits. It only happens when you choose to refresh.'
-                      : 'Refreshing requests the profile from the currently selected provider.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={refreshing || loading}
-                  onClick={refreshCurrentProfile}
-                  className="shrink-0 rounded-lg bg-orange-300 px-4 py-2 font-bold text-orange-950 transition hover:bg-orange-200 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {refreshing
-                    ? 'Refreshing...'
-                    : result.meta.source === 'socialfetch'
-                      ? 'Refresh from SocialFetch'
-                      : 'Refresh profile'}
-                </button>
-              </section>
-            )}
 
             <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
               <h2 className="text-xl font-bold">About</h2>

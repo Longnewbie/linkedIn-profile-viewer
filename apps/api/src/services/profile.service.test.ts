@@ -60,7 +60,7 @@ describe("ProfileService", () => {
       upsert: vi.fn(),
     };
     const cache: ProfileCache = {
-      get: vi.fn().mockResolvedValue({ profile: cachedProfile, stale: false }),
+      get: vi.fn().mockResolvedValue(cachedProfile),
       set: vi.fn(),
     };
     const service = new ProfileService(provider, repository, cache);
@@ -70,7 +70,6 @@ describe("ProfileService", () => {
     );
 
     expect(result.cached).toBe(true);
-    expect(result.stale).toBe(false);
     expect(result.profile.name).toBe("Cached Person");
     expect(cache.get).toHaveBeenCalledWith("mock", "alex-morgan");
     expect(repository.findByIdentifier).not.toHaveBeenCalled();
@@ -97,23 +96,31 @@ describe("ProfileService", () => {
     );
 
     expect(result.cached).toBe(true);
-    expect(result.stale).toBe(false);
-    expect(cache.set).toHaveBeenCalledWith(cachedProfile, false);
+    expect(cache.set).toHaveBeenCalledWith(cachedProfile);
     expect(provider.getProfile).not.toHaveBeenCalled();
   });
 
-  it("serves expired MongoDB data as stale and refreshes Redis without calling the provider", async () => {
+  it("fetches expired MongoDB data from SocialFetch and replaces the cache", async () => {
     const cachedProfile = {
       ...createCachedProfile(),
       expiresAt: new Date(Date.now() - 1000),
     };
     const provider: ProfileProvider = {
-      source: "mock",
-      getProfile: vi.fn(),
+      source: "socialfetch",
+      getProfile: vi.fn().mockResolvedValue({
+        data: {
+          lookupStatus: "found",
+          profile: { handle: "alex-morgan", fullName: "Fresh Person" },
+        },
+      }),
     };
     const repository: ProfileRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(cachedProfile),
-      upsert: vi.fn(),
+      upsert: vi.fn().mockImplementation(async (profile) => ({
+        ...profile,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })),
     };
     const cache: ProfileCache = {
       get: vi.fn().mockResolvedValue(null),
@@ -125,10 +132,13 @@ describe("ProfileService", () => {
       "https://www.linkedin.com/in/alex-morgan/",
     );
 
-    expect(result).toMatchObject({ cached: true, stale: true });
-    expect(result.profile.expiresAt).toEqual(cachedProfile.expiresAt);
-    expect(cache.set).toHaveBeenCalledWith(cachedProfile, true);
-    expect(provider.getProfile).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      cached: false,
+      profile: { name: "Fresh Person" },
+    });
+    expect(provider.getProfile).toHaveBeenCalledOnce();
+    expect(repository.upsert).toHaveBeenCalledOnce();
+    expect(cache.set).toHaveBeenCalledWith(result.profile);
   });
 
   it("falls back to MongoDB if Redis read fails", async () => {
@@ -156,21 +166,14 @@ describe("ProfileService", () => {
     expect(repository.findByIdentifier).toHaveBeenCalledOnce();
   });
 
-  it("calls the provider and upserts on cache miss", async () => {
+  it("fetches and stores a SocialFetch profile on a complete cache miss", async () => {
     const provider: ProfileProvider = {
-      source: "mock",
+      source: "socialfetch",
       getProfile: vi.fn().mockResolvedValue({
-        fullName: "Fresh Person",
-        linkedinUrl: "https://www.linkedin.com/in/alex-morgan/",
-        headline: null,
-        profileImage: null,
-        location: null,
-        summary: null,
-        currentCompany: null,
-        companyLogo: null,
-        experiences: [],
-        educations: [],
-        skills: [],
+        data: {
+          lookupStatus: "found",
+          profile: { handle: "alex-morgan", fullName: "Fresh Person" },
+        },
       }),
     };
 
@@ -182,8 +185,12 @@ describe("ProfileService", () => {
         updatedAt: new Date(),
       })),
     };
+    const cache: ProfileCache = {
+      get: vi.fn().mockResolvedValue(null),
+      set: vi.fn().mockResolvedValue(undefined),
+    };
 
-    const service = new ProfileService(provider, repository);
+    const service = new ProfileService(provider, repository, cache);
 
     const result = await service.getProfile(
       "https://www.linkedin.com/in/alex-morgan/",
@@ -193,49 +200,7 @@ describe("ProfileService", () => {
     expect(result.profile.name).toBe("Fresh Person");
     expect(provider.getProfile).toHaveBeenCalledOnce();
     expect(repository.upsert).toHaveBeenCalledOnce();
-  });
-
-  it("force-refreshes a stale profile and replaces MongoDB and Redis data", async () => {
-    const provider: ProfileProvider = {
-      source: "socialfetch",
-      getProfile: vi.fn().mockResolvedValue({
-        data: {
-          lookupStatus: "found",
-          profile: {
-            handle: "alex-morgan",
-            fullName: "Updated Person",
-          },
-        },
-      }),
-    };
-    const repository: ProfileRepository = {
-      findByIdentifier: vi.fn(),
-      upsert: vi.fn().mockImplementation(async (profile) => ({
-        ...profile,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
-    };
-    const cache: ProfileCache = {
-      get: vi.fn(),
-      set: vi.fn().mockResolvedValue(undefined),
-    };
-    const service = new ProfileService(provider, repository, cache);
-
-    const result = await service.refreshProfile(
-      "https://www.linkedin.com/in/alex-morgan/",
-    );
-
-    expect(result).toMatchObject({
-      cached: false,
-      stale: false,
-      profile: { name: "Updated Person", source: "socialfetch" },
-    });
-    expect(provider.getProfile).toHaveBeenCalledOnce();
-    expect(repository.findByIdentifier).not.toHaveBeenCalled();
-    expect(repository.upsert).toHaveBeenCalledOnce();
-    expect(cache.get).not.toHaveBeenCalled();
-    expect(cache.set).toHaveBeenCalledWith(result.profile, false);
+    expect(cache.set).toHaveBeenCalledWith(result.profile);
   });
 
   it("refreshes a cached mock profile when SocialFetch is selected", async () => {
