@@ -105,9 +105,4 @@ npm run test:e2e
 npm run build
 ```
 
-Kiểm thử không gọi SocialFetch thật. Cấu hình CI nằm trong `.github/workflows/ci.yml`; hướng dẫn triển khai Render/Vercel ở [DEPLOYMENT.md](./DEPLOYMENT.md). Chưa có môi trường production được xác minh.
-
-## Việc nên làm tiếp theo
-
-1. Xuất hồ sơ dưới dạng JSON hoặc PDF một trang
-2. So sánh hai hồ sơ cạnh nhau
+Cấu hình CI nằm trong `.github/workflows/ci.yml`; hướng dẫn triển khai Render/Vercel ở [DEPLOYMENT.md](./DEPLOYMENT.md).
